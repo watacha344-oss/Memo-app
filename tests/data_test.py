@@ -29,10 +29,10 @@ with sync_playwright() as p:
 
     def idle_tab():
         c, a = ctx([N(1)]); x = second(c); go(x); x.fill('#title', '日記　 一月'); x.wait_for_timeout(500); go(a); a.keyboard.type(' NEW'); a.wait_for_timeout(500)
-        x.evaluate(boxbtn); x.wait_for_timeout(300); return any('NEW' in v for v in texts(a)), texts(a)
+        x.evaluate(boxbtn); x.wait_for_timeout(300); return texts(a) == ['body 1 NEW'], texts(a)
     t('開いたままの古い画面が、新しい文を消さない', idle_tab)
     def both():
-        c, a = ctx([N(1)]); x = second(c); go(a); go(x); a.keyboard.type(' AAAA'); x.keyboard.type(' BBBB'); a.wait_for_timeout(800); s = ' | '.join(texts(a)); return 'AAAA' in s and 'BBBB' in s, s
+        c, a = ctx([N(1)]); x = second(c); go(a); go(x); a.keyboard.type(' AAAA'); x.keyboard.type(' BBBB'); a.wait_for_timeout(800); s = ' | '.join(texts(a)); return 'AAAA' in s and 'BBBB' in s and len(texts(a)) == 2, s
     t('2つの画面で同時に書いても、両方残る', both)
     def ghost():
         c, a = ctx([N(1), N(2)]); x = second(c); go(x); x.fill('#title', 'a　 b'); x.wait_for_timeout(500); a.evaluate("document.querySelector('[data-id=n1]').focus()"); a.keyboard.press('Delete'); a.wait_for_timeout(200); x.evaluate(boxbtn); x.wait_for_timeout(300)
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     def small_broken(): c, g = ctx(raw='{"notes":[{"id"'); return g.is_visible('#warn') and g.evaluate('k=>localStorage.getItem(k)', K + '.broken') == '{"notes":[{"id"'
     t('壊れたデータの写しを取り、知らせる', small_broken)
     def newer():
-        raw = json.dumps({'v': 2, 'cur': 'x', 'box': 'secret'}); c, g = ctx(raw=raw); g.click('#add'); g.keyboard.type('abc'); g.wait_for_timeout(600); return g.evaluate('k=>localStorage.getItem(k)', K) == raw
+        raw = json.dumps({'v': 2, 'cur': 'x', 'box': 'secret'}); c, g = ctx(raw=raw); g.click('#add'); g.keyboard.type('abc'); g.wait_for_timeout(600); kept = g.evaluate('k=>localStorage.getItem(k)', K) == raw; g.evaluate(boxbtn); return kept and g.is_visible('#warn') and 'Copy' in g.inner_text('#warn')
     t('新しい版が書いたデータを、古い版が消さない', newer)
     def undo_leave():
         c, g = ctx([N(1), N(2)]); g.evaluate("document.querySelector('[data-id=n1]').focus()"); g.keyboard.press('Delete'); g.wait_for_timeout(300); g.keyboard.press('Control+k'); g.wait_for_timeout(300); g.evaluate(boxbtn); g.wait_for_timeout(200)
@@ -91,5 +91,29 @@ with sync_playwright() as p:
         m = g.evaluate('history.length'); go(g); g.go_back(); g.wait_for_timeout(200); one = g.evaluate('box.open')
         go(g); g.evaluate(boxbtn); g.evaluate("document.querySelector('[data-id=n1]').click()"); g.wait_for_timeout(500); return m <= n + 1 and one and not g.evaluate('box.open') and g.evaluate('location.hash') == '#note', (n, m, one, g.evaluate('box.open'))
     t('開け閉めしても戻る操作がたまらず、すぐ開き直しても崩れない', history)
+    FILL = "()=>{let n=1e6;for(let i=0;n>=1;){try{localStorage.setItem('pad'+i+'_'+n,'x'.repeat(n));i++}catch{n=Math.floor(n/2)}}}"
+    FREE = "()=>{for(const k of Object.keys(localStorage))if(k.startsWith('pad'))localStorage.removeItem(k)}"
+    def undo_full():
+        c, g = ctx([N(1, text='long ' * 600), N(2)]); g.evaluate("document.querySelector('[data-id=n1]').focus()"); g.keyboard.press('Delete'); g.wait_for_selector('#undo', timeout=4000); g.evaluate(FILL); g.click('#undo'); g.wait_for_timeout(200); held = not g.evaluate('memoIdle()')
+        g.evaluate(FREE); g.wait_for_timeout(10500); return held and len(texts(g)) == 2 and g.is_hidden('#warn') and g.evaluate('memoIdle()'), (held, len(texts(g)))
+    t('いっぱいのときに取り消したメモを守り、空いたら保存し直す', undo_full)
+    def full_tabs():
+        c, a = ctx([N(1, text='x' * 400)]); x = second(c); go(a); go(x); a.evaluate(FILL); a.keyboard.type('IMPORTANT ' * 20); a.wait_for_timeout(500)
+        for _ in range(60): x.keyboard.press('Backspace')
+        x.wait_for_timeout(600); a.evaluate(FREE); a.wait_for_timeout(10500); return any('IMPORTANT' in v for v in texts(a)), [v[-20:] for v in texts(a)]
+    t('保存できていない文が、別の画面の文に置きかわっても残る', full_tabs)
+    def direct():
+        c, g = ctx([N(1)]); g.goto(url + '#note'); g.reload(); g.wait_for_timeout(300); g.evaluate("location.hash='#box'"); g.wait_for_timeout(100); g.go_back(); g.wait_for_timeout(200); g.evaluate(boxbtn); g.wait_for_timeout(400)
+        return g.url.startswith(url) and g.evaluate('box.open'), g.url
+    t('紙の画面から直接始めても、Boxのボタンでアプリの外へ出ない', direct)
+    def late_font():
+        c, g = ctx([N(1, text='あいうえお' * 600)]); go(g); g.evaluate("()=>{for(const e of [ta,ink])e.style.letterSpacing='5px';document.fonts.dispatchEvent(new Event('loadingdone'))}"); g.wait_for_timeout(100); return g.evaluate('ta.offsetHeight>=ink.offsetHeight')
+    t('書体があとから届いても、書ける範囲が足りなくならない', late_font)
+    def normal():
+        import random; rnd = random.Random(4); c, a = ctx([N(i) for i in (1, 2, 3)]); x = second(c); want = {i: f'body {i}' for i in (1, 2, 3)}
+        for _ in range(16):
+            g, o = (a, x) if rnd.random() < .5 else (x, a); i = rnd.choice((1, 2, 3)); w = f' w{rnd.randrange(999)}'; go(g, i); g.keyboard.type(w); want[i] += w; g.evaluate(boxbtn); g.wait_for_timeout(120)
+        return {n['id']: n['text'] for n in store(a)['notes']} == {f'n{i}': v for i, v in want.items()}, store(a)['notes']
+    t('2つの画面を行き来して書いても、余分な写しができず全文が合う', normal)
     b.close()
 print('合格', ok[0], '不合格', ok[1]); sys.exit(1 if ok[1] else 0)

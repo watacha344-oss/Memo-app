@@ -398,7 +398,7 @@ const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,1
 function clean(d){
   const n=new Map(),g={};
   if(d&&typeof d==='object'){
-    if(Array.isArray(d.notes))for(const x of d.notes)if(x&&typeof x.id==='string'&&/^[\w-]{1,64}$/.test(x.id)&&typeof x.text==='string'&&(x.text.trim()||typeof x.title==='string'&&x.title.trim())&&Number.isFinite(x.at))n.set(x.id,{id:x.id,...(typeof x.title==='string'&&x.title.trim()?{title:x.title.replace(/\s+/g,' ').slice(0,120)}:{}),...(Number.isInteger(x.look)&&x.look>=0&&x.look<50?{look:x.look}:{}),text:x.text.replace(/\r\n?/g,'\n'),at:Math.max(0,Math.min(x.at,Date.now()+864e5)),...(Number.isFinite(x.seen)?{seen:Math.min(x.seen,Date.now())}:{})});
+    if(Array.isArray(d.notes))for(const x of d.notes)if(x&&typeof x.id==='string'&&/^[\w-]{1,64}$/.test(x.id)&&typeof x.text==='string'&&(x.text.trim()||typeof x.title==='string'&&x.title.trim())&&Number.isFinite(x.at))n.set(x.id,{id:x.id,...(typeof x.title==='string'&&x.title.trim()?{title:x.title.replace(/\s+/g,' ').trim().slice(0,120).trim()}:{}),...(Number.isInteger(x.look)&&x.look>=0&&x.look<50?{look:x.look}:{}),text:x.text.replace(/\r\n?/g,'\n'),at:Math.max(0,Math.min(x.at,Date.now()+864e5)),...(Number.isFinite(x.seen)?{seen:Math.min(x.seen,Date.now())}:{})});
     if(Array.isArray(d.gone))for(const x of d.gone.slice(-500))if(Array.isArray(x)&&typeof x[0]==='string'&&Number.isFinite(x[1]))g['$'+x[0]]=x[1];
   }
   const o=d?.ord,ids=o&&Number.isFinite(o.at)&&Array.isArray(o.ids)?[...new Set(o.ids.filter(v=>typeof v==='string'&&/^[\w-]{1,64}$/.test(v)))].slice(0,5000):[];
@@ -407,7 +407,10 @@ function clean(d){
 // 別の画面で同時に開いていても消し合わないよう、新しいほうを残す
 function merge(d){
   const c=clean(d);if(c.ord.at>ord.at)ord=c.ord;for(const[k,t]of Object.entries(c.gone))gone[k]=Math.max(gone[k]||0,t);
-  for(const[id,x]of c.notes){const m=notes.get(id);if(!m||x.at>m.at)notes.set(id,{...x,look:x.look??m?.look,seen:Math.max(x.seen||0,m?.seen||0)||undefined});else if((x.seen||0)>(m.seen||0))m.seen=x.seen}
+  for(const[id,x]of c.notes){const m=notes.get(id);
+    // まだ保存できていない書きかけが、別の画面の文に置きかわるときは、写しを残す
+    if(loose&&id===cur&&m&&x.at>m.at&&(m.text!==x.text||(m.title||'')!==(x.title||''))){const k=newId();notes.set(k,{...m,id:k,look:undefined})}
+    if(!m||x.at>m.at)notes.set(id,{...x,look:x.look??m?.look,seen:Math.max(x.seen||0,m?.seen||0)||undefined});else if((x.seen||0)>(m.seen||0))m.seen=x.seen}
   for(const[id,x]of notes)if((gone['$'+id]||0)>=x.at)notes.delete(id);
 }
 let locked='',hurt=false;
@@ -650,7 +653,7 @@ function draw(slide){
     else if(o[0]!==x||o[1]!==y)b.animate({translate:[`${o[0]-x}px ${o[1]-y}px`,'0 0']},{duration:240,easing:'cubic-bezier(.22,1,.36,1)'});
   }
   $('none').hidden=n>0;$('none').textContent=all.length?`No notes match “${q}”`:'No notes yet';$('warn').hidden=saveOK&&!hurt;
-  $('warn').textContent=locked==='new'?'These notes were saved by a newer version. Close the app and open it again.':!saveOK?'This browser can’t save notes. Copy your text before you close it.':'Some saved notes couldn’t be read. A copy was kept on this device.';
+  $('warn').textContent=locked==='new'?'These notes were saved by a newer version. '+(loose?'Copy your text first, then close':'Close')+' the app and open it again.':!saveOK?'This browser can’t save notes. Copy your text before you close it.':'Some saved notes couldn’t be read. A copy was kept on this device.';
 }
 // 書類を少し引き出し、表紙に題名などを出す
 let still=0; // 捨てている間は、となりの詳細を出さない
@@ -784,20 +787,20 @@ $('undo').onclick=()=>{
   save();const list=thrown;thrown=[];
   for(const m of list){if(notes.has(m.id))continue;const at=Math.max(Date.now(),m.at,(gone['$'+m.id]||0)+1);delete gone['$'+m.id];
     notes.set(m.id,{id:m.id,title:m.title,look:m.look,text:m.text,at});if(m.was&&!ta.value&&!title.value){cur=m.id;show(m.text,m.title)}}
-  save();draw(true);offerUndo();box.focus();
+  loose=true;save();draw(true);offerUndo();box.focus();
 };
 // 最初の画面はBox。紙に向かうときだけ閉じる。端末の「戻る」でもBoxへ帰れるよう、住所の末尾で覚えておく
-let pushed=false,returning=false;
+let returning=false;
 function spot(h){
   if(returning||location.hash===h)return;
-  if(h==='#note'){pushed=true;location.hash=h}
-  else if(pushed){pushed=false;returning=true;history.back()} // 進んだ分を戻し、履歴をためない
-  else location.replace(h);
+  if(h==='#note')history.pushState({note:1},'',h);
+  else if(history.state?.note){returning=true;history.back()} // 進んだ分を戻し、履歴をためない
+  else history.replaceState(null,'',h);
 }
 function openBox(){if(box.open)return;save();$('find').value='';document.activeElement?.blur?.();box.show();app.inert=true;dispatchEvent(new Event('boxopen'));box.scrollTop=0;draw();offerUndo();box.focus({preventScroll:true});spot('#box')}
-addEventListener('hashchange',()=>{
+addEventListener('popstate',()=>{
   if(returning){returning=false;spot(box.open?'#box':'#note');return}
-  pushed=location.hash==='#note';if(pushed){if(box.open)closeBox()}else openBox()});
+  if(location.hash==='#note'){if(box.open)closeBox()}else openBox()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.open&&!composing&&!e.isComposing)openBox()});
 $('open').onclick=openBox;$('find').addEventListener('input',()=>draw());
 // 閉じる処理はその場で済ませる(閉じた知らせを待つと、すぐ打った文字が入らない)
@@ -837,10 +840,12 @@ function start(){
   // 書体はあとから読む。書体の配信元が遅くても、起動を待たせない
   const l=el('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Special+Elite&family=Shippori+Mincho:wght@600&display=swap';
   l.onload=()=>document.fonts?.load('20px "Special Elite"').catch(()=>{});document.head.append(l);
-  document.fonts?.addEventListener?.('loadingdone',()=>place(false));
+  document.fonts?.addEventListener?.('loadingdone',layout);
 }
 addEventListener('resize',layout);addEventListener('orientationchange',()=>{pan=0;setTimeout(layout,80);setTimeout(layout,450)});visualViewport?.addEventListener('resize',layout);visualViewport?.addEventListener('scroll',layout);
 // js/update.js 用: 新しい版に入れかえてよいのは、Boxを開いていて何もしていないときだけ
+// 保存できなかった文は、空きができたら保存し直す
+setInterval(()=>{if(loose&&!saveT&&!composing&&!drag){save();if(saveOK&&box.open)draw()}},10000);
 self.memoIdle=()=>box.open&&!drag&&!loose&&!thrown.length&&$('toss').hidden&&!$('find').value;
 start();
 // ブラウザの自動の片づけでメモが消えにくくなるよう頼んでおく(断られても動く)
