@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Typewriter Memo</title>
+<meta name="description" content="A quiet notes app that writes like a typewriter. Notes stay on your device and line up as books on a shelf.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#171211">
+<meta name="app-version" content="__APP_VERSION__">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Typewriter">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Typewriter Memo">
+<meta property="og:description" content="A quiet notes app that writes like a typewriter.">
+<meta property="og:image" content="__SITE__/icons/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div id="app">
+
+<header id="top">
+  <div id="left">
+  <button id="open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 20 20"><path d="M2.500 9.500h15v7.500h-15zM8 12.500h4"/><path class="mv lid" d="M4.500 9.500V6.500h11v3M6.500 6.500V3.500h7v3"/></svg><span>Box</span></button>
+  <button id="fresh" type="button"><svg viewBox="0 0 20 20"><g class="mv"><path d="M5 2.500h7l3.500 3.500v11.500H5zM12 2.500V6h3.500"/><path class="mv plus" d="M8 11.500h4.500M10.250 9.250v4.500"/></g></svg><span>New note</span></button>
+  </div>
+  <button id="copy" type="button"><svg viewBox="0 0 20 20"><path d="M4 13.500v-11h9"/><path class="mv" d="M7 6.500h9v11H7z"/></svg><span>Copy</span></button>
+  <span id="sheetno"></span><span id="count"></span>
+</header>
+<main id="view">
+  <div id="paper">
+    <input id="title" type="text" lang="ja" maxlength="120" aria-label="Title" placeholder="Title" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next">
+    <div id="sheet">
+      <div id="ink" lang="ja" aria-hidden="true"></div>
+      <div id="caret"></div>
+      <textarea id="ta" lang="ja" aria-label="Note" placeholder="Start typing" spellcheck="false" autocapitalize="sentences" autocomplete="off" autocorrect="off"></textarea>
+    </div>
+    <div id="grain"></div>
+  </div>
+  <div id="veil"></div>
+  <div id="curl"></div>
+  <div id="dark"><canvas id="beam" width="450" height="425"></canvas></div>
+</main>
+
+<div id="rail"></div>
+<button id="head" type="button" aria-label="Switch the light. Drag up or down to move the typing line">
+  <svg id="armbox" viewBox="0 0 148 104" aria-hidden="true">
+    <defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5e5e64"/><stop offset=".38" stop-color="#f1f1f4"/><stop offset=".55" stop-color="#b9b9bf"/><stop offset="1" stop-color="#55555b"/></linearGradient>
+    <linearGradient id="sl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d6058"/><stop offset=".25" stop-color="#3a302b"/><stop offset="1" stop-color="#191412"/></linearGradient></defs>
+    <path d="M71.200 9h5.600v32h-5.600z" fill="url(#s)"/><path d="M63 9l3-7h16l3 7z" fill="url(#sl)"/><path d="M66.500 2.700h15" stroke="#a8978a" stroke-width=".9"/>
+  </svg>
+  <svg id="shell" viewBox="0 0 148 104" aria-hidden="true">
+    <defs>
+      <!-- 上から光が当たる、丸みのある胴 -->
+      <linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8967a"/><stop offset=".05" stop-color="#d6c7aa"/><stop offset=".22" stop-color="#cdbc9c"/><stop offset=".6" stop-color="#b09c7c"/><stop offset=".9" stop-color="#85724f"/><stop offset="1" stop-color="#54462f"/></linearGradient>
+      <clipPath id="hull"><rect x="2" y="39" width="144" height="62" rx="17"/></clipPath>
+      <linearGradient id="ends" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a180c" stop-opacity=".62"/><stop offset=".045" stop-color="#2a180c" stop-opacity=".2"/><stop offset=".12" stop-color="#2a180c" stop-opacity="0"/><stop offset=".88" stop-color="#2a180c" stop-opacity="0"/><stop offset=".955" stop-color="#2a180c" stop-opacity=".24"/><stop offset="1" stop-color="#2a180c" stop-opacity=".68"/></linearGradient>
+      <linearGradient id="co" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1b1f"/><stop offset=".2" stop-color="#4c4c54"/><stop offset=".33" stop-color="#8a8a93"/><stop offset=".5" stop-color="#45454c"/><stop offset=".8" stop-color="#1d1d20"/><stop offset="1" stop-color="#0f0f11"/></linearGradient>
+      <!-- 色の深み: 左上のあかり、右下の陰、縁の明暗。つやは付けない -->
+      <radialGradient id="warm" cx=".3" cy=".22" r=".62"><stop offset="0" stop-color="#ffe2a6" stop-opacity=".14"/><stop offset="1" stop-color="#ffd48a" stop-opacity="0"/></radialGradient>
+      <radialGradient id="rose" cx=".76" cy=".92" r=".6"><stop offset="0" stop-color="#8a4a28" stop-opacity=".16"/><stop offset="1" stop-color="#8a3f22" stop-opacity="0"/></radialGradient>
+      <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe3c9" stop-opacity=".8"/><stop offset=".3" stop-color="#fff0d2" stop-opacity=".25"/><stop offset=".75" stop-color="#4a2c16" stop-opacity=".35"/><stop offset="1" stop-color="#2f1b0d" stop-opacity=".8"/></linearGradient>
+      <linearGradient id="oc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-opacity="0"/><stop offset="1" stop-opacity=".66"/></linearGradient>
+      <linearGradient id="od" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-opacity="0"/><stop offset="1" stop-opacity=".66"/></linearGradient>
+      <radialGradient id="sh"><stop offset="0" stop-color="#321a0b" stop-opacity=".62"/><stop offset=".55" stop-color="#321a0b" stop-opacity=".3"/><stop offset="1" stop-color="#321a0b" stop-opacity="0"/></radialGradient>
+
+      <radialGradient id="lg"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="74" cy="101" rx="84" ry="16" fill="url(#sh)"/>
+    <path d="M-44 58h36v24h-36z" fill="url(#oc)"/><path d="M156 58h36v24h-36z" fill="url(#od)"/>
+    <g class="steel"><path d="M-9 54h13v32H-9zM144 54h13v32h-13z" fill="url(#co)"/></g>
+    <path d="M58 41l4-6h24l4 6z" fill="#2c2420"/>
+    <g class="body">
+      <rect x="2" y="39" width="144" height="62" rx="17" fill="url(#m)"/>
+      <rect x="2" y="39" width="144" height="62" rx="17" fill="url(#warm)"/><rect x="2" y="39" width="144" height="62" rx="17" fill="url(#rose)"/>
+      <rect x="2" y="39" width="144" height="62" rx="17" fill="url(#ends)"/>
+      <image id="brush" x="2" y="39" width="144" height="62" preserveAspectRatio="none" clip-path="url(#hull)"/>
+      <rect x="2.500" y="39.500" width="143" height="61" rx="16.500" fill="none" stroke="url(#edge)"/>
+      <path d="M112 60v21M118 60v21M124 60v21M130 60v21" stroke="#7d5f3d" stroke-width="2.200" stroke-linecap="round"/><path d="M113.400 60.500v20.500M119.400 60.500v20.500M125.400 60.500v20.500M131.400 60.500v20.500" stroke="#fff6e2" stroke-opacity=".6" stroke-width=".9" stroke-linecap="round"/>
+      <rect x="14.500" y="62.500" width="27" height="8" rx="4" fill="#1a110c"/><path d="M17.500 71.200h21" stroke="#fff3dc" stroke-opacity=".6" stroke-width=".9" stroke-linecap="round"/>
+      <rect class="tint" x="2" y="39" width="144" height="62" rx="17" fill="#2a1a15"/>
+      <path class="rim" d="M18 40.200h38M92 40.200h38" stroke="#ffdcaa" stroke-width="1.800" stroke-linecap="round"/>
+    </g>
+    <rect id="led" x="17" y="64.500" width="22" height="4" rx="2"/><path d="M19 65.500h13" stroke="#fff" stroke-opacity=".6" stroke-width=".9" stroke-linecap="round"/>
+    <ellipse id="halo" cx="28" cy="66.500" rx="20" ry="11" fill="url(#lg)"/>
+  </svg>
+</button>
+<nav id="tools" aria-label="Tools">
+  <button id="fold" type="button" aria-label="Hide tools" aria-expanded="true"><svg viewBox="0 0 20 20"><path class="mv" d="M12 5l-5 5 5 5"/></svg></button>
+  <button id="size" type="button" aria-label="Text size"><span class="aa" aria-hidden="true">Aa</span><span class="sz" aria-hidden="true">M</span></button>
+  <button id="keys" type="button" aria-label="Keyboard type" data-m="auto"><svg viewBox="0 0 20 20"><g class="hw au"><path d="M2 5.500h16v9H2zM5 8.500h.01M8.300 8.500h.01M11.700 8.500h.01M15 8.500h.01M6.500 11.700h7"/></g><g class="sw"><path d="M4 2.500h12v15H4zM4 11h12M7 14.200h6"/></g><path class="au" d="M10 2.800V.8M10 19.200v-2" /></svg></button>
+  <button id="lamp" type="button" aria-label="Light"><svg viewBox="0 0 20 20"><path d="M6 17h8M10 17V9M5 9h10l-2.500-6h-5z"/></svg></button>
+  <button id="sound" type="button" aria-label="Key sound" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M3 8v4h3l4 3.500v-11L6 8z"/><path class="w1" d="M13 7.500a3.500 3.500 0 0 1 0 5"/><path class="w2" d="M15.500 5a7 7 0 0 1 0 10"/><path class="off" d="M3 17L17 3"/></svg></button>
+
+</nav>
+<div id="say" role="status"></div>
+</div>
+
+<dialog id="box" role="main" tabindex="-1" aria-labelledby="boxname"><div id="in">
+  <header><h1 id="boxname">Box</h1><span id="num"></span>
+  <select id="sort" aria-label="Sort notes"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="title">By title</option><option value="long">Longest first</option><option value="mine">My order</option></select>
+  <input id="find" type="search" aria-label="Search notes" placeholder="Search" autocomplete="off" enterkeyhint="search"></header>
+  <p id="warn" role="alert" hidden>This browser can’t save notes. Copy your text before you close it.</p>
+  <p id="none" hidden></p>
+  <div id="list"></div>
+  </div><div id="cardwrap" hidden></div>
+  <button id="add" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="mv" d="M10 4v12M4 10h12"/></svg>New note</button><canvas id="toss" hidden></canvas><div id="back" role="status" hidden><span>Note deleted</span><button id="undo" class="text" type="button">Undo</button></div>
+</dialog>
+<script src="/js/keysound.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/update.js"></script>
+</body>
+</html>

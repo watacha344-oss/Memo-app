@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Typewriter Memo",
+  "short_name": "Typewriter",
+  "description": "A quiet notes app that writes like a typewriter.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#171211",
+  "theme_color": "#171211",
+  "categories": ["productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

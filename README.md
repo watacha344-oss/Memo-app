@@ -12,7 +12,8 @@
 ## メモの置き場所
 メモは、使っている端末のブラウザの中だけに保存されます。どこにも送りません。
 - 端末どうしの同期と、メモの暗号化は**まだありません**
-- ブラウザのサイトデータを消すと、メモも消えます
+- ブラウザのサイトデータを消すと、メモも消えます。書き出しやバックアップもまだありません
+- iPadでは、Safariで開いたときと、ホーム画面に入れたアプリとで、メモの置き場所が別です。**先にホーム画面へ入れてから**書き始めてください
 
 ## 構成
 | 場所 | 役割 |
@@ -23,13 +24,13 @@
 | `js/update.js` `sw.js` | 自動更新とオフライン |
 | `tools/build.mjs` | 配信用の `dist/` を作り、版の名前を書き込む |
 | `vercel.json` | 公開の設定と安全用のヘッダ |
-| `tests/` | 画面・攻撃・オフラインのテスト |
+| `tests/` | 画面・メモの保護・攻撃・オフラインのテスト |
 
 ## テスト
 ```
 node tools/build.mjs
 pip install -r tests/requirements.txt && playwright install chromium
-python3 tests/ui_test.py && python3 tests/security_test.py && python3 tests/pwa_test.py
+for t in ui data security pwa; do python3 tests/${t}_test.py; done
 ```
 GitHubでは、PRとmainへの反映のたびに自動で走ります。
 
